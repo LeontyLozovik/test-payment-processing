@@ -1,0 +1,56 @@
+[project]
+name = "test-payment-processing"
+version = "0.1.0"
+description = "Payment processing service"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi[standard]==0.139.0",
+    "pydantic==2.13.4",
+    "pydantic-settings==2.14.2",
+    "sqlalchemy==2.0.51",
+    "asyncpg==0.31.0",
+    "psycopg2-binary==2.9.12",
+    "faststream==0.7.1",
+    "alembic==1.18.5",
+    "aio-pika==9.6.2",
+    "uvicorn[standard]==0.30.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff==0.15.20",
+    "pyright==1.1.411",
+    "pre-commit>=4.6.2",
+]
+
+[tool.uv]
+managed = true
+
+[tool.ruff]
+line-length = 88
+target-version = "py314"
+src = ["src"]
+exclude = [
+    ".venv",
+    "src/migrations",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+[tool.pyright]
+include = ["src"]
+exclude = [
+    "**/__pycache__",
+    "src/migrations",
+    ".venv",
+]
+pythonVersion = "3.14"
+typeCheckingMode = "basic"
+reportMissingTypeStubs = false

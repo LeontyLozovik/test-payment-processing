@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  payments-service:
+    build: .
+    container_name: payments_service
+    restart: unless-stopped
+    ports:
+      - "8013:80"
+    env_file:
+      - .env.example
+    command: >
+      sh -c "
+      alembic upgrade head &&
+      fastapi run src/main.py --port 80
+      "
+    depends_on:
+      payments-db:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src
+    networks:
+      - payments-network
+
+  payment-outbox-dispatcher:
+    build: .
+    container_name: payment_outbox_dispatcher
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    command: python -m src.jobs.outbox_dispatcher
+    depends_on:
+      payments-service:
+        condition: service_started
+      rabbit-mq:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src
+    networks:
+      - payments-network
+
+  payment-consumer:
+    build: .
+    container_name: payment_consumer
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    command: python -m src.jobs.payment_consumer
+    depends_on:
+      payment-outbox-dispatcher:
+        condition: service_started
+    volumes:
+      - ./src:/app/src
+    networks:
+      - payments-network
+
+  payments-db:
+    image: postgres:16
+    container_name: payments_db
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - payments-network
+
+  rabbit-mq:
+    image: rabbitmq:3.13-management
+    container_name: rabbit_mq
+    restart: unless-stopped
+    hostname: rabbitmq
+    env_file:
+      - .env.example
+    ports:
+      - "5672:5672"
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - payments-network
+
+volumes:
+  postgres_data:
+
+networks:
+  payments-network:
+    driver: bridge
